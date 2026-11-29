@@ -1,19 +1,22 @@
 import json
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from src.constants.workflow import Decision, Role, RunStatus
+from src.constants.workflow import Decision, Role, RunStatus, TransferStatus
+from src.domain.evaluation import metrics_for
 from src.domain.spec import PARAMETERS
+from src.models.correction import Correction
 from src.models.review import Review
 from src.models.run import Run
+from src.models.transfer import Transfer
 from src.services.audit import record, utc_stamp
 from src.services.catalog import get_dataset
 from src.services.queue import notify_worker
 
 
 def run_info(run, review):
-    fields = ('id', 'label', 'dataset_id', 'created_at', 'status', 'settings')
+    fields = ('id', 'label', 'dataset_id', 'created_at', 'status', 'settings', 'provisional')
     return {**{key: getattr(run, key) for key in fields}, 'decision': review.decision if review else None}
 
 
@@ -37,14 +40,39 @@ def create_run(session, payload, actor):
     if payload.settings.keys() - PARAMETERS.keys():
         raise ValueError('存在本项目未定义的运行参数')
     json.dumps(payload.settings, allow_nan=False)
+    pending = session.scalar(select(func.count()).select_from(Transfer).where(
+        Transfer.dataset_id == payload.dataset_id, Transfer.status == TransferStatus.PENDING))
     run = Run(label=payload.label, dataset_id=payload.dataset_id, created_by=actor.id,
-              created_at=utc_stamp(), status=RunStatus.QUEUED, settings=payload.settings)
+              created_at=utc_stamp(), status=RunStatus.QUEUED, settings=payload.settings,
+              provisional=bool(pending))
     session.add(run)
     session.flush()
     record(session, 'run.queued', run.id, actor.id)
     session.commit()
     notify_worker()
     return run_info(run, None)
+
+
+def withdrawn_families(session, run):
+    """Families whose judgments from this run were superseded by later corrections."""
+    if run.status != RunStatus.COMPLETED or not run.result:
+        return set()
+    statement = select(Correction.affected_families).where(
+        Correction.dataset_id == run.dataset_id, Correction.epoch > (run.epoch or 0))
+    withdrawn = set()
+    for families in session.scalars(statement):
+        withdrawn.update(families)
+    return withdrawn
+
+
+def current_result(result, withdrawn):
+    """The run result with withdrawn families taken down (撤下旧判定)."""
+    if not withdrawn:
+        return result
+    items = [item for item in result['items'] if item['family'] not in withdrawn]
+    families = [family for family in result['details']['families'] if family['family'] not in withdrawn]
+    return {**result, 'metrics': metrics_for(items, len(families)),
+            'items': items, 'details': {**result['details'], 'families': families}}
 
 
 def export_table(session, run_id, key, actor):

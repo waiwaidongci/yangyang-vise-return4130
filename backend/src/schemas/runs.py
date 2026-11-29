@@ -18,6 +18,7 @@ class RunInfo(BaseModel):
     created_at: str
     status: RunStatus
     settings: dict
+    provisional: bool
     decision: str | None
 
 

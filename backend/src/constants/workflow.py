@@ -17,3 +17,14 @@ class RunStatus(StrEnum):
 class Decision(StrEnum):
     APPROVED = 'approved'
     REJECTED = 'rejected'
+
+
+class TransferStatus(StrEnum):
+    PENDING = 'pending'
+    POSTED = 'posted'
+
+
+class JudgmentState(StrEnum):
+    SCORED = 'scored'
+    SUSPENDED = 'suspended'
+    PENDING = 'pending'

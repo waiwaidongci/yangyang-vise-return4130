@@ -14,5 +14,7 @@ class Run(Base):
     created_at: Mapped[str] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), index=True)
     settings: Mapped[dict] = mapped_column(JSON)
+    epoch: Mapped[int | None] = mapped_column(nullable=True)
+    provisional: Mapped[bool] = mapped_column(default=False)
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error: Mapped[str | None] = mapped_column(Text)

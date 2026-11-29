@@ -6,7 +6,7 @@ from starlette.responses import JSONResponse
 
 from src.controllers.dependencies import Admin, Db
 from src.domain.project_info import PROJECT
-from src.domain.spec import COLUMNS, EXAMPLE_OPTIONS, PARAMETERS
+from src.domain.spec import COLUMNS, EXAMPLE_OPTIONS, PARAMETERS, TRANSFER_FIELDS
 from src.models.audit import Audit
 from src.services.queue import redis_client
 
@@ -25,7 +25,8 @@ def health(session: Db):
 
 @router.get('/spec')
 def project_spec():
-    return {**PROJECT, 'columns': COLUMNS, 'parameters': PARAMETERS, 'example_options': EXAMPLE_OPTIONS}
+    return {**PROJECT, 'columns': COLUMNS, 'parameters': PARAMETERS,
+            'example_options': EXAMPLE_OPTIONS, 'transfer_fields': TRANSFER_FIELDS}
 
 
 @router.get('/audit')

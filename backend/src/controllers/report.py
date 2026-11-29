@@ -1,14 +1,16 @@
 from fastapi.responses import Response
 
 from src.services.reviews import review_info
-from src.services.runs import export_table, get_run, run_info
+from src.services.runs import current_result, export_table, get_run, run_info, withdrawn_families
 from src.utils.csv_files import write_rows
 
 
 def report_detail(session, run_id, actor):
     run, review = get_run(session, run_id, actor)
-    return {**run_info(run, review), 'result': run.result, 'error': run.error,
-            'review': review_info(review) if review else None}
+    withdrawn = withdrawn_families(session, run)
+    result = current_result(run.result, withdrawn) if run.result else None
+    return {**run_info(run, review), 'epoch': run.epoch, 'withdrawn_families': sorted(withdrawn),
+            'result': result, 'error': run.error, 'review': review_info(review) if review else None}
 
 
 def report_csv(session, run_id, key, actor):

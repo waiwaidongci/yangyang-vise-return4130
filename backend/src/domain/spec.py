@@ -43,6 +43,14 @@ PARAMETERS = {
 }
 EXAMPLE_OPTIONS = {key: rule["default"] for key, rule in PARAMETERS.items()}
 
+TRANSFER_FIELDS = {
+    "order_no": "换位单号，台账内唯一；更正按单号入账，重试不会重复入账",
+    "from_vise": "换出的台钳编号",
+    "to_vise": "换入的台钳编号",
+    "to_family": "换入台钳所属系列",
+    "effective_date": "生效日 YYYY-MM-DD；当天起的读数归换入台钳，之前仍归原台钳",
+}
+
 
 def resolve_options(options: dict) -> dict:
     if not isinstance(options, dict):

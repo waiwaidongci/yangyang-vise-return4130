@@ -69,3 +69,17 @@ python3 -c 'import json,sys; print(json.dumps({"name":"验收回导台账","csv"
 7. 08:50，负责人在 `GET /api/audit` 核对导入、排队、执行、完成及复核状态。
 
 状态和角色集中在 `backend/src/constants/workflow.py`，由 API schema、服务和数据表引用。项目模型在 `backend/src/domain`，依次包含数据契约、演示采样、行校验、拟合、评估和业务决策。项目首次在容器数据库运行时由 `backend/migrations/bootstrap.py` 建表。用 `docker compose down` 停止，演示验收完成后可用 `docker compose down -v --remove-orphans` 移除演示卷。
+
+## 换位单与更正
+
+工位换台钳后，读数归属按换位单的生效日确定：生效日当天起的读数归换入台钳及其系列，之前仍归原台钳。换位单按台账登记，登记后处于待入账状态；交班时单未到，运行沿用上次归属计算并标记 `provisional`（暂定巡检）。负责人把迟到的单入账后，涉及的系列撤下旧判定，两边都按更正后的读数重新拟合、校准和评分；样本场次不够的系列挂起（`suspended`），其他系列照常出分。已签发报告的导出仍是原件。更正按单号入账，重试返回原更正，不重复入账。
+
+| 接口 | 说明 |
+|---|---|
+| `POST /api/datasets/{id}/transfers` | 登记换位单（分析员及以上）；同单号同内容重发返回原单，内容不一致返回 409 |
+| `GET /api/datasets/{id}/transfers` | 查看换位单及入账状态 |
+| `POST /api/datasets/{id}/transfers/{order_no}/post` | 负责人把换位单入账为更正，返回各系列出分或挂起结果 |
+| `GET /api/datasets/{id}/corrections` | 查看已入账的更正 |
+| `GET /api/datasets/{id}/judgment` | 巡检接口：按当前归属给出各系列现行判定 |
+
+每次入账把台账的 `epoch` 加一。运行在开始计算时固定归属版本和更正后的读数；之后入账的更正使该运行涉及系列的判定在运行详情和巡检接口中撤下（`withdrawn_families`），旧计算与更正同时提交时巡检接口不会再给出旧判定，但复核通过报告的导出 CSV 保持原样。归属规则在 `backend/src/domain/attribution.py`，更正重算在 `backend/src/domain/evaluation.py` 的 `correction_outcomes`。

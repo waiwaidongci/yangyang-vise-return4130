@@ -5,11 +5,13 @@ from sqlalchemy import select, update
 
 from src.config.database import Session
 from src.constants.workflow import RunStatus
+from src.domain.attribution import attribute_rows
 from src.domain.evaluation import analyze
 from src.domain.records import parse_rows
 from src.models.dataset import Dataset
 from src.models.run import Run
 from src.services.audit import record
+from src.services.transfers import posted_rules
 
 
 def recover_jobs():
@@ -25,8 +27,12 @@ def claim():
             return None
         run.status = RunStatus.RUNNING
         dataset = session.get(Dataset, run.dataset_id)
+        # Pin the attribution epoch and the corrected rows in one transaction:
+        # a correction posted afterwards supersedes this run's judgments.
+        run.epoch = dataset.epoch
+        rows = attribute_rows(dataset.rows, posted_rules(session, dataset.id))
         record(session, 'run.started', run.id)
-        return run.id, dataset.rows, run.settings
+        return run.id, rows, run.settings
 
 
 def execute(job):
